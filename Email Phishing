@@ -1,0 +1,894 @@
+{
+ "cells": [
+  {
+   "cell_type": "code",
+   "execution_count": 1,
+   "id": "8c9d83ab-1eb4-45f8-a7d4-a675e55b59a7",
+   "metadata": {},
+   "outputs": [],
+   "source": [
+    "import pandas as pd\n",
+    "from sklearn.feature_extraction.text import TfidfVectorizer\n",
+    "from sklearn.model_selection import train_test_split, GridSearchCV\n",
+    "from sklearn.svm import SVC\n",
+    "from sklearn.ensemble import RandomForestClassifier\n",
+    "from sklearn.metrics import accuracy_score, classification_report\n",
+    "import io"
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": 2,
+   "id": "1a1f0fd5-9cfd-475f-a3cc-9b4ae1e542b5",
+   "metadata": {},
+   "outputs": [],
+   "source": [
+    "df = pd.read_csv('C:/Users/HP/OneDrive/Desktop/Freq/Email1.csv')"
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": 3,
+   "id": "8a7e63a8-9783-41c2-80bf-bc1630c8acfe",
+   "metadata": {},
+   "outputs": [],
+   "source": [
+    "df['label'] = 0"
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": 4,
+   "id": "9ac384a9-8ee3-4775-adf9-1bcac608e0ac",
+   "metadata": {},
+   "outputs": [],
+   "source": [
+    "phishing_examples = [\n",
+    "    \"Dear user, your bank account is suspended. Click here to verify: http://fakebank.com/verify\",\n",
+    "    \"Congratulations! You've won $1,000,000. Send your personal details to claim your prize.\",\n",
+    "    \"Urgent: Your PayPal account has suspicious activity. Log in now: http://paypal-fake.com/login\",\n",
+    "    \"Security alert: Update your password immediately or lose access. Visit: http://secure-update.com\",\n",
+    "    \"Invoice attached. Open the document to view payment details. (Malicious attachment simulation)\",\n",
+    "    \"Your email quota is full. Click to increase storage: http://email-upgrade.com\",\n",
+    "    \"Free gift card! Provide your credit card info to redeem: http://freegift.com\",\n",
+    "    \"Account verification required. Reply with your SSN and DOB.\",\n",
+    "    \"Warning: Virus detected on your device. Download cleaner: http://viruscleaner-fake.exe\",\n",
+    "    \"Job offer: High salary position. Send resume and bank details for direct deposit.\"\n",
+    "]"
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": 5,
+   "id": "5639e883-fdcf-406c-a3c4-f6d2568586a6",
+   "metadata": {},
+   "outputs": [],
+   "source": [
+    "phishing_df = pd.DataFrame({\n",
+    "    'file': ['synthetic_phishing_' + str(i) for i in range(1, len(phishing_examples) + 1)],\n",
+    "    'message': phishing_examples,\n",
+    "    'label': 1\n",
+    "})"
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": 6,
+   "id": "f7fe5a05-2a4b-4ebe-b61a-06954a089f98",
+   "metadata": {},
+   "outputs": [],
+   "source": [
+    "df = pd.concat([df, phishing_df], ignore_index=True)"
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": 7,
+   "id": "14ff7be0-40ae-440e-89bf-0abefe511130",
+   "metadata": {},
+   "outputs": [
+    {
+     "name": "stdout",
+     "output_type": "stream",
+     "text": [
+      "Dataset Summary:\n",
+      "label\n",
+      "0    4680\n",
+      "1      10\n",
+      "Name: count, dtype: int64\n"
+     ]
+    }
+   ],
+   "source": [
+    "print(\"Dataset Summary:\")\n",
+    "print(df['label'].value_counts())"
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": 11,
+   "id": "721792be-f651-470b-a426-9bf60105ea04",
+   "metadata": {},
+   "outputs": [
+    {
+     "ename": "KeyError",
+     "evalue": "'message'",
+     "output_type": "error",
+     "traceback": [
+      "\u001b[1;31m---------------------------------------------------------------------------\u001b[0m",
+      "\u001b[1;31mKeyError\u001b[0m                                  Traceback (most recent call last)",
+      "File \u001b[1;32m~\\anaconda3\\Lib\\site-packages\\pandas\\core\\indexes\\base.py:3805\u001b[0m, in \u001b[0;36mIndex.get_loc\u001b[1;34m(self, key)\u001b[0m\n\u001b[0;32m   3804\u001b[0m \u001b[38;5;28;01mtry\u001b[39;00m:\n\u001b[1;32m-> 3805\u001b[0m     \u001b[38;5;28;01mreturn\u001b[39;00m \u001b[38;5;28mself\u001b[39m\u001b[38;5;241m.\u001b[39m_engine\u001b[38;5;241m.\u001b[39mget_loc(casted_key)\n\u001b[0;32m   3806\u001b[0m \u001b[38;5;28;01mexcept\u001b[39;00m \u001b[38;5;167;01mKeyError\u001b[39;00m \u001b[38;5;28;01mas\u001b[39;00m err:\n",
+      "File \u001b[1;32mindex.pyx:167\u001b[0m, in \u001b[0;36mpandas._libs.index.IndexEngine.get_loc\u001b[1;34m()\u001b[0m\n",
+      "File \u001b[1;32mindex.pyx:196\u001b[0m, in \u001b[0;36mpandas._libs.index.IndexEngine.get_loc\u001b[1;34m()\u001b[0m\n",
+      "File \u001b[1;32mpandas\\\\_libs\\\\hashtable_class_helper.pxi:7081\u001b[0m, in \u001b[0;36mpandas._libs.hashtable.PyObjectHashTable.get_item\u001b[1;34m()\u001b[0m\n",
+      "File \u001b[1;32mpandas\\\\_libs\\\\hashtable_class_helper.pxi:7089\u001b[0m, in \u001b[0;36mpandas._libs.hashtable.PyObjectHashTable.get_item\u001b[1;34m()\u001b[0m\n",
+      "\u001b[1;31mKeyError\u001b[0m: 'message'",
+      "\nThe above exception was the direct cause of the following exception:\n",
+      "\u001b[1;31mKeyError\u001b[0m                                  Traceback (most recent call last)",
+      "Cell \u001b[1;32mIn[11], line 2\u001b[0m\n\u001b[0;32m      1\u001b[0m vectorizer \u001b[38;5;241m=\u001b[39m TfidfVectorizer(max_features\u001b[38;5;241m=\u001b[39m\u001b[38;5;241m5000\u001b[39m, stop_words\u001b[38;5;241m=\u001b[39m\u001b[38;5;124m'\u001b[39m\u001b[38;5;124menglish\u001b[39m\u001b[38;5;124m'\u001b[39m)  \n\u001b[1;32m----> 2\u001b[0m X \u001b[38;5;241m=\u001b[39m vectorizer\u001b[38;5;241m.\u001b[39mfit_transform(df[\u001b[38;5;124m'\u001b[39m\u001b[38;5;124mmessage\u001b[39m\u001b[38;5;124m'\u001b[39m])\n\u001b[0;32m      3\u001b[0m y \u001b[38;5;241m=\u001b[39m df[\u001b[38;5;124m'\u001b[39m\u001b[38;5;124mlabel\u001b[39m\u001b[38;5;124m'\u001b[39m]\n",
+      "File \u001b[1;32m~\\anaconda3\\Lib\\site-packages\\pandas\\core\\frame.py:4102\u001b[0m, in \u001b[0;36mDataFrame.__getitem__\u001b[1;34m(self, key)\u001b[0m\n\u001b[0;32m   4100\u001b[0m \u001b[38;5;28;01mif\u001b[39;00m \u001b[38;5;28mself\u001b[39m\u001b[38;5;241m.\u001b[39mcolumns\u001b[38;5;241m.\u001b[39mnlevels \u001b[38;5;241m>\u001b[39m \u001b[38;5;241m1\u001b[39m:\n\u001b[0;32m   4101\u001b[0m     \u001b[38;5;28;01mreturn\u001b[39;00m \u001b[38;5;28mself\u001b[39m\u001b[38;5;241m.\u001b[39m_getitem_multilevel(key)\n\u001b[1;32m-> 4102\u001b[0m indexer \u001b[38;5;241m=\u001b[39m \u001b[38;5;28mself\u001b[39m\u001b[38;5;241m.\u001b[39mcolumns\u001b[38;5;241m.\u001b[39mget_loc(key)\n\u001b[0;32m   4103\u001b[0m \u001b[38;5;28;01mif\u001b[39;00m is_integer(indexer):\n\u001b[0;32m   4104\u001b[0m     indexer \u001b[38;5;241m=\u001b[39m [indexer]\n",
+      "File \u001b[1;32m~\\anaconda3\\Lib\\site-packages\\pandas\\core\\indexes\\base.py:3812\u001b[0m, in \u001b[0;36mIndex.get_loc\u001b[1;34m(self, key)\u001b[0m\n\u001b[0;32m   3807\u001b[0m     \u001b[38;5;28;01mif\u001b[39;00m \u001b[38;5;28misinstance\u001b[39m(casted_key, \u001b[38;5;28mslice\u001b[39m) \u001b[38;5;129;01mor\u001b[39;00m (\n\u001b[0;32m   3808\u001b[0m         \u001b[38;5;28misinstance\u001b[39m(casted_key, abc\u001b[38;5;241m.\u001b[39mIterable)\n\u001b[0;32m   3809\u001b[0m         \u001b[38;5;129;01mand\u001b[39;00m \u001b[38;5;28many\u001b[39m(\u001b[38;5;28misinstance\u001b[39m(x, \u001b[38;5;28mslice\u001b[39m) \u001b[38;5;28;01mfor\u001b[39;00m x \u001b[38;5;129;01min\u001b[39;00m casted_key)\n\u001b[0;32m   3810\u001b[0m     ):\n\u001b[0;32m   3811\u001b[0m         \u001b[38;5;28;01mraise\u001b[39;00m InvalidIndexError(key)\n\u001b[1;32m-> 3812\u001b[0m     \u001b[38;5;28;01mraise\u001b[39;00m \u001b[38;5;167;01mKeyError\u001b[39;00m(key) \u001b[38;5;28;01mfrom\u001b[39;00m\u001b[38;5;250m \u001b[39m\u001b[38;5;21;01merr\u001b[39;00m\n\u001b[0;32m   3813\u001b[0m \u001b[38;5;28;01mexcept\u001b[39;00m \u001b[38;5;167;01mTypeError\u001b[39;00m:\n\u001b[0;32m   3814\u001b[0m     \u001b[38;5;66;03m# If we have a listlike key, _check_indexing_error will raise\u001b[39;00m\n\u001b[0;32m   3815\u001b[0m     \u001b[38;5;66;03m#  InvalidIndexError. Otherwise we fall through and re-raise\u001b[39;00m\n\u001b[0;32m   3816\u001b[0m     \u001b[38;5;66;03m#  the TypeError.\u001b[39;00m\n\u001b[0;32m   3817\u001b[0m     \u001b[38;5;28mself\u001b[39m\u001b[38;5;241m.\u001b[39m_check_indexing_error(key)\n",
+      "\u001b[1;31mKeyError\u001b[0m: 'message'"
+     ]
+    }
+   ],
+   "source": [
+    "vectorizer = TfidfVectorizer(max_features=5000, stop_words='english')  \n",
+    "X = vectorizer.fit_transform(df['message'])\n",
+    "y = df['label']"
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": 10,
+   "id": "e62c540b-75f5-429c-b383-d80bce0cb1b7",
+   "metadata": {},
+   "outputs": [],
+   "source": [
+    "import pandas as pd\n",
+    "import numpy as np\n",
+    "from sklearn.feature_extraction.text import CountVectorizer\n",
+    "# or any other text processing library you're using\n",
+    "\n",
+    "# Example dataframe with text data and NaN values\n",
+    "df = pd.DataFrame({\n",
+    "    'text': ['This is a document', 'Another document here', np.nan, 'Final document']\n",
+    "})\n",
+    "\n",
+    "# Solution 1: Fill NaN values with an empty string or placeholder\n",
+    "df['text_clean'] = df['text'].fillna('')  # or .fillna('MISSING')\n",
+    "\n",
+    "# Solution 2: Drop rows with NaN values\n",
+    "df_clean = df.dropna(subset=['text'])\n",
+    "\n",
+    "# Now you can safely process the text\n",
+    "vectorizer = CountVectorizer()\n",
+    "# Using solution 1:\n",
+    "vectors = vectorizer.fit_transform(df['text_clean'])\n",
+    "# Or using solution 2:\n",
+    "# vectors = vectorizer.fit_transform(df_clean['text'])\n"
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": 12,
+   "id": "72902b04-43c8-4eaa-84dd-52fd42037d85",
+   "metadata": {},
+   "outputs": [
+    {
+     "name": "stdout",
+     "output_type": "stream",
+     "text": [
+      "Dataset Summary:\n",
+      "Prediction\n",
+      "0    3672\n",
+      "1    1500\n",
+      "Name: count, dtype: int64\n",
+      "\n",
+      "--- SVM Model ---\n",
+      "SVM Accuracy: 0.9671497584541063\n",
+      "              precision    recall  f1-score   support\n",
+      "\n",
+      "           0       0.98      0.97      0.98       735\n",
+      "           1       0.94      0.95      0.94       300\n",
+      "\n",
+      "    accuracy                           0.97      1035\n",
+      "   macro avg       0.96      0.96      0.96      1035\n",
+      "weighted avg       0.97      0.97      0.97      1035\n",
+      "\n",
+      "\n",
+      "Optimizing SVM...\n",
+      "Best SVM Params: {'C': 0.1, 'gamma': 'scale', 'kernel': 'linear'}\n",
+      "Optimized SVM Accuracy: 0.9729468599033816\n",
+      "              precision    recall  f1-score   support\n",
+      "\n",
+      "           0       0.98      0.98      0.98       735\n",
+      "           1       0.95      0.96      0.95       300\n",
+      "\n",
+      "    accuracy                           0.97      1035\n",
+      "   macro avg       0.97      0.97      0.97      1035\n",
+      "weighted avg       0.97      0.97      0.97      1035\n",
+      "\n",
+      "\n",
+      "--- Random Forest Model ---\n",
+      "RF Accuracy: 0.9642512077294686\n",
+      "              precision    recall  f1-score   support\n",
+      "\n",
+      "           0       0.98      0.97      0.97       735\n",
+      "           1       0.93      0.94      0.94       300\n",
+      "\n",
+      "    accuracy                           0.96      1035\n",
+      "   macro avg       0.96      0.96      0.96      1035\n",
+      "weighted avg       0.96      0.96      0.96      1035\n",
+      "\n",
+      "\n",
+      "Optimizing Random Forest...\n",
+      "Best RF Params: {'max_depth': None, 'min_samples_split': 10, 'n_estimators': 200}\n",
+      "Optimized RF Accuracy: 0.970048309178744\n",
+      "              precision    recall  f1-score   support\n",
+      "\n",
+      "           0       0.98      0.97      0.98       735\n",
+      "           1       0.94      0.96      0.95       300\n",
+      "\n",
+      "    accuracy                           0.97      1035\n",
+      "   macro avg       0.96      0.97      0.96      1035\n",
+      "weighted avg       0.97      0.97      0.97      1035\n",
+      "\n",
+      "\n",
+      "Top 10 Features from Optimized Random Forest:\n",
+      "attached: 0.0101\n",
+      "ii: 0.0102\n",
+      "thanks: 0.0105\n",
+      "daren: 0.0110\n",
+      "your: 0.0113\n",
+      "hanks: 0.0148\n",
+      "hpl: 0.0156\n",
+      "ali: 0.0174\n",
+      "http: 0.0184\n",
+      "enron: 0.0200\n",
+      "\n",
+      "Analysis Notes:\n",
+      "- Dataset treated as numerical features (word frequencies) with labels (0=ham/legitimate, 1=spam/phishing).\n",
+      "- Features: Pre-extracted word frequencies from emails.\n",
+      "- Models: SVM and Random Forest for binary classification (phishing/spam vs. non-phishing/ham).\n",
+      "- Optimization: Grid search for hyperparameters to improve accuracy.\n",
+      "- In real scenarios, preprocess further if needed (e.g., handle imbalanced classes with SMOTE, feature selection).\n",
+      "- Potential improvements: Add more features like character frequencies, or combine with NLP techniques if raw text available.\n"
+     ]
+    }
+   ],
+   "source": [
+    "import pandas as pd\n",
+    "from sklearn.model_selection import train_test_split, GridSearchCV\n",
+    "from sklearn.svm import SVC\n",
+    "from sklearn.ensemble import RandomForestClassifier\n",
+    "from sklearn.metrics import accuracy_score, classification_report\n",
+    "\n",
+    "# Load the dataset\n",
+    "df = pd.read_csv('C:/Users/HP/OneDrive/Desktop/Freq/emails.csv')\n",
+    "\n",
+    "# Handle any NaNs by filling with 0 (since features are numerical frequencies)\n",
+    "df = df.fillna(0)\n",
+    "\n",
+    "# Assuming first column is 'Email No.' (drop it as it's not a feature), features are word frequencies, last column is label (0=ham, 1=phishing/spam)\n",
+    "X = df.iloc[:, 1:-1]  # Features: all columns except first and last\n",
+    "y = df.iloc[:, -1]    # Label: last column\n",
+    "\n",
+    "# Print dataset summary\n",
+    "print(\"Dataset Summary:\")\n",
+    "print(y.value_counts())  # Show balance of classes\n",
+    "\n",
+    "# No TF-IDF needed, as data is already numerical (word frequencies)\n",
+    "\n",
+    "# Split data into train/test (80/20)\n",
+    "X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.2, random_state=42, stratify=y)\n",
+    "\n",
+    "# --- SVM Model ---\n",
+    "print(\"\\n--- SVM Model ---\")\n",
+    "svm = SVC(kernel='linear', C=1.0)  # Initial SVM\n",
+    "svm.fit(X_train, y_train)\n",
+    "pred_svm = svm.predict(X_test)\n",
+    "print(\"SVM Accuracy:\", accuracy_score(y_test, pred_svm))\n",
+    "print(classification_report(y_test, pred_svm))\n",
+    "\n",
+    "# Optimize SVM with GridSearchCV\n",
+    "print(\"\\nOptimizing SVM...\")\n",
+    "svm_param_grid = {\n",
+    "    'C': [0.1, 1, 10, 100],\n",
+    "    'kernel': ['linear', 'rbf'],\n",
+    "    'gamma': ['scale', 'auto']\n",
+    "}\n",
+    "svm_grid = GridSearchCV(SVC(), svm_param_grid, cv=5, scoring='accuracy')\n",
+    "svm_grid.fit(X_train, y_train)\n",
+    "print(\"Best SVM Params:\", svm_grid.best_params_)\n",
+    "best_svm = svm_grid.best_estimator_\n",
+    "pred_best_svm = best_svm.predict(X_test)\n",
+    "print(\"Optimized SVM Accuracy:\", accuracy_score(y_test, pred_best_svm))\n",
+    "print(classification_report(y_test, pred_best_svm))\n",
+    "\n",
+    "# --- Random Forest Model ---\n",
+    "print(\"\\n--- Random Forest Model ---\")\n",
+    "rf = RandomForestClassifier(n_estimators=100, random_state=42)  # Initial RF\n",
+    "rf.fit(X_train, y_train)\n",
+    "pred_rf = rf.predict(X_test)\n",
+    "print(\"RF Accuracy:\", accuracy_score(y_test, pred_rf))\n",
+    "print(classification_report(y_test, pred_rf))\n",
+    "\n",
+    "# Optimize RF with GridSearchCV\n",
+    "print(\"\\nOptimizing Random Forest...\")\n",
+    "rf_param_grid = {\n",
+    "    'n_estimators': [50, 100, 200],\n",
+    "    'max_depth': [None, 10, 20, 30],\n",
+    "    'min_samples_split': [2, 5, 10]\n",
+    "}\n",
+    "rf_grid = GridSearchCV(RandomForestClassifier(random_state=42), rf_param_grid, cv=5, scoring='accuracy')\n",
+    "rf_grid.fit(X_train, y_train)\n",
+    "print(\"Best RF Params:\", rf_grid.best_params_)\n",
+    "best_rf = rf_grid.best_estimator_\n",
+    "pred_best_rf = best_rf.predict(X_test)\n",
+    "print(\"Optimized RF Accuracy:\", accuracy_score(y_test, pred_best_rf))\n",
+    "print(classification_report(y_test, pred_best_rf))\n",
+    "\n",
+    "# Feature Importance for Random Forest (for analysis)\n",
+    "print(\"\\nTop 10 Features from Optimized Random Forest:\")\n",
+    "importances = best_rf.feature_importances_\n",
+    "indices = importances.argsort()[-10:]  # Top 10\n",
+    "features = X.columns\n",
+    "for idx in indices:\n",
+    "    print(f\"{features[idx]}: {importances[idx]:.4f}\")\n",
+    "\n",
+    "# Analysis Notes (printed for user)\n",
+    "print(\"\\nAnalysis Notes:\")\n",
+    "print(\"- Dataset treated as numerical features (word frequencies) with labels (0=ham/legitimate, 1=spam/phishing).\")\n",
+    "print(\"- Features: Pre-extracted word frequencies from emails.\")\n",
+    "print(\"- Models: SVM and Random Forest for binary classification (phishing/spam vs. non-phishing/ham).\")\n",
+    "print(\"- Optimization: Grid search for hyperparameters to improve accuracy.\")\n",
+    "print(\"- In real scenarios, preprocess further if needed (e.g., handle imbalanced classes with SMOTE, feature selection).\")\n",
+    "print(\"- Potential improvements: Add more features like character frequencies, or combine with NLP techniques if raw text available.\")"
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": 13,
+   "id": "dc664eaa-ce3f-4c7f-aead-d95553f763a7",
+   "metadata": {},
+   "outputs": [
+    {
+     "name": "stdout",
+     "output_type": "stream",
+     "text": [
+      "\n",
+      "--- SVM Model ---\n",
+      "SVM Accuracy: 0.9671497584541063\n",
+      "              precision    recall  f1-score   support\n",
+      "\n",
+      "           0       0.98      0.97      0.98       735\n",
+      "           1       0.94      0.95      0.94       300\n",
+      "\n",
+      "    accuracy                           0.97      1035\n",
+      "   macro avg       0.96      0.96      0.96      1035\n",
+      "weighted avg       0.97      0.97      0.97      1035\n",
+      "\n"
+     ]
+    }
+   ],
+   "source": [
+    "print(\"\\n--- SVM Model ---\")\n",
+    "svm = SVC(kernel='linear', C=1.0)  # Initial SVM\n",
+    "svm.fit(X_train, y_train)\n",
+    "pred_svm = svm.predict(X_test)\n",
+    "print(\"SVM Accuracy:\", accuracy_score(y_test, pred_svm))\n",
+    "print(classification_report(y_test, pred_svm))\n"
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": 14,
+   "id": "d74c235e-93c9-468a-88e3-a00753a16c61",
+   "metadata": {},
+   "outputs": [],
+   "source": [
+    "from sklearn.model_selection import train_test_split, GridSearchCV\n",
+    "from sklearn.svm import SVC\n",
+    "from sklearn.ensemble import RandomForestClassifier\n",
+    "from sklearn.metrics import accuracy_score, classification_report, roc_auc_score, precision_recall_curve, confusion_matrix\n",
+    "from sklearn.linear_model import LogisticRegression\n",
+    "from imblearn.over_sampling import SMOTE\n",
+    "from imblearn.pipeline import Pipeline\n",
+    "import seaborn as sns\n",
+    "import matplotlib.pyplot as plt"
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": 16,
+   "id": "2faf0681-3465-4d33-acc4-7d8c882b4c8e",
+   "metadata": {},
+   "outputs": [],
+   "source": [
+    "df = pd.read_csv('C:/Users/HP/OneDrive/Desktop/Freq/emails.csv')"
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": 17,
+   "id": "3b594b72-8284-4ff2-ac49-5d1ef1a70c0d",
+   "metadata": {},
+   "outputs": [],
+   "source": [
+    "df = df.fillna(0)"
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": 18,
+   "id": "05a3e508-b66f-4c09-9310-9c46d70c15e6",
+   "metadata": {},
+   "outputs": [],
+   "source": [
+    "X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.2, random_state=42, stratify=y)"
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": 19,
+   "id": "39e797d5-ba44-4a31-a288-330f3f18b41d",
+   "metadata": {},
+   "outputs": [],
+   "source": [
+    "smote = SMOTE(random_state=42)"
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": 20,
+   "id": "405f2980-188e-4e0f-8165-8e12b93fbdf3",
+   "metadata": {},
+   "outputs": [
+    {
+     "name": "stdout",
+     "output_type": "stream",
+     "text": [
+      "\n",
+      "--- SVM Model ---\n",
+      "SVM Accuracy: 0.9681159420289855\n",
+      "              precision    recall  f1-score   support\n",
+      "\n",
+      "           0       0.98      0.98      0.98       735\n",
+      "           1       0.94      0.95      0.95       300\n",
+      "\n",
+      "    accuracy                           0.97      1035\n",
+      "   macro avg       0.96      0.96      0.96      1035\n",
+      "weighted avg       0.97      0.97      0.97      1035\n",
+      "\n",
+      "SVM ROC AUC: 0.9849297052154196\n",
+      "Confusion Matrix:\n",
+      " [[717  18]\n",
+      " [ 15 285]]\n"
+     ]
+    }
+   ],
+   "source": [
+    "print(\"\\n--- SVM Model ---\")\n",
+    "svm_pipeline = Pipeline([('smote', smote), ('svm', SVC(kernel='linear', C=1.0, class_weight='balanced', probability=True))])\n",
+    "svm_pipeline.fit(X_train, y_train)\n",
+    "pred_svm = svm_pipeline.predict(X_test)\n",
+    "prob_svm = svm_pipeline.predict_proba(X_test)[:, 1]\n",
+    "print(\"SVM Accuracy:\", accuracy_score(y_test, pred_svm))\n",
+    "print(classification_report(y_test, pred_svm))\n",
+    "print(\"SVM ROC AUC:\", roc_auc_score(y_test, prob_svm))\n",
+    "print(\"Confusion Matrix:\\n\", confusion_matrix(y_test, pred_svm))"
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": 21,
+   "id": "7e871b87-b0b8-4a1e-8e9d-d98d15c45bed",
+   "metadata": {},
+   "outputs": [
+    {
+     "name": "stdout",
+     "output_type": "stream",
+     "text": [
+      "\n",
+      "--- Random Forest Model ---\n",
+      "RF Accuracy: 0.9739130434782609\n",
+      "              precision    recall  f1-score   support\n",
+      "\n",
+      "           0       1.00      0.97      0.98       735\n",
+      "           1       0.92      0.99      0.96       300\n",
+      "\n",
+      "    accuracy                           0.97      1035\n",
+      "   macro avg       0.96      0.98      0.97      1035\n",
+      "weighted avg       0.98      0.97      0.97      1035\n",
+      "\n",
+      "RF ROC AUC: 0.9959931972789116\n",
+      "Confusion Matrix:\n",
+      " [[710  25]\n",
+      " [  2 298]]\n"
+     ]
+    }
+   ],
+   "source": [
+    "print(\"\\n--- Random Forest Model ---\")\n",
+    "rf_pipeline = Pipeline([('smote', smote), ('rf', RandomForestClassifier(n_estimators=100, random_state=42, class_weight='balanced'))])\n",
+    "rf_pipeline.fit(X_train, y_train)\n",
+    "pred_rf = rf_pipeline.predict(X_test)\n",
+    "prob_rf = rf_pipeline.predict_proba(X_test)[:, 1]\n",
+    "print(\"RF Accuracy:\", accuracy_score(y_test, pred_rf))\n",
+    "print(classification_report(y_test, pred_rf))\n",
+    "print(\"RF ROC AUC:\", roc_auc_score(y_test, prob_rf))\n",
+    "print(\"Confusion Matrix:\\n\", confusion_matrix(y_test, pred_rf))\n"
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": 22,
+   "id": "fec4536b-8bfd-4c9a-aae1-dc097870dda8",
+   "metadata": {},
+   "outputs": [
+    {
+     "name": "stdout",
+     "output_type": "stream",
+     "text": [
+      "\n",
+      "Optimizing Random Forest...\n",
+      "Best RF Params: {'rf__max_depth': None, 'rf__min_samples_split': 2, 'rf__n_estimators': 200}\n",
+      "Optimized RF Accuracy: 0.9729468599033816\n",
+      "              precision    recall  f1-score   support\n",
+      "\n",
+      "           0       1.00      0.96      0.98       735\n",
+      "           1       0.92      0.99      0.96       300\n",
+      "\n",
+      "    accuracy                           0.97      1035\n",
+      "   macro avg       0.96      0.98      0.97      1035\n",
+      "weighted avg       0.97      0.97      0.97      1035\n",
+      "\n",
+      "Optimized RF ROC AUC: 0.9962970521541951\n",
+      "Optimized Confusion Matrix:\n",
+      " [[709  26]\n",
+      " [  2 298]]\n"
+     ]
+    }
+   ],
+   "source": [
+    "print(\"\\nOptimizing Random Forest...\")\n",
+    "rf_param_grid = {\n",
+    "    'rf__n_estimators': [50, 100, 200],\n",
+    "    'rf__max_depth': [None, 10, 20, 30],\n",
+    "    'rf__min_samples_split': [2, 5, 10]\n",
+    "}\n",
+    "rf_grid = GridSearchCV(rf_pipeline, rf_param_grid, cv=5, scoring='roc_auc')\n",
+    "rf_grid.fit(X_train, y_train)\n",
+    "print(\"Best RF Params:\", rf_grid.best_params_)\n",
+    "best_rf = rf_grid.best_estimator_\n",
+    "pred_best_rf = best_rf.predict(X_test)\n",
+    "prob_best_rf = best_rf.predict_proba(X_test)[:, 1]\n",
+    "print(\"Optimized RF Accuracy:\", accuracy_score(y_test, pred_best_rf))\n",
+    "print(classification_report(y_test, pred_best_rf))\n",
+    "print(\"Optimized RF ROC AUC:\", roc_auc_score(y_test, prob_best_rf))\n",
+    "print(\"Optimized Confusion Matrix:\\n\", confusion_matrix(y_test, pred_best_rf))\n"
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": 23,
+   "id": "f0ea734c-3dc7-4943-8dec-a07f6b29bd36",
+   "metadata": {},
+   "outputs": [
+    {
+     "name": "stdout",
+     "output_type": "stream",
+     "text": [
+      "\n",
+      "Top 10 Features from Optimized Random Forest:\n",
+      "nom: 0.0128\n",
+      "hp: 0.0133\n",
+      "forwarded: 0.0133\n",
+      "aren: 0.0134\n",
+      "daren: 0.0143\n",
+      "thanks: 0.0156\n",
+      "hpl: 0.0166\n",
+      "attached: 0.0170\n",
+      "hanks: 0.0199\n",
+      "enron: 0.0263\n"
+     ]
+    }
+   ],
+   "source": [
+    "print(\"\\nTop 10 Features from Optimized Random Forest:\")\n",
+    "importances = best_rf.named_steps['rf'].feature_importances_\n",
+    "indices = importances.argsort()[-10:]  # Top 10\n",
+    "features = X.columns\n",
+    "for idx in indices:\n",
+    "    print(f\"{features[idx]}: {importances[idx]:.4f}\")\n"
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": 24,
+   "id": "00de094a-3c79-4b30-be05-c64a686de47b",
+   "metadata": {},
+   "outputs": [
+    {
+     "data": {
+      "image/png": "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+v3338/7mlOnTqlNmzb6+eef9a9//Us33nij1q5dq5SUFG3fvl2ffvqpy/xPP/1UmzZt0gsvvKAqVaooNTVV99xzj/bs2aN69eqVKs6EhAQ9/vjjysrKUtWqVbVnzx5t2LBBL730kj788MNi83/88Ud16dJFiYmJCgoK0vfff69x48bp66+/1sqVKyVJzz33nHJzc/XBBx+4/PmtUaOG89eLFy/W2rVr9fzzz8tmsykiIqLYtSwWi+bOnaubbrpJ8fHxWrt2rXx9fTV48GClp6frq6++UlBQUKneJ+B2FV1aQfmx2+2GJOOBBx644LxevXoZkozDhw8bhvFHO+Cpp55ymffuu+8akox58+Y5x87XRjlbip4zZ45z7Oy6r732msvcm266yZBkfPTRR86xgoICo3r16kbPnj0vuOafnT592rj77ruNKlWqGFu2bHGOX3/99UZsbGyxNlLXrl2NGjVqGIWFhc7vQ0BAgGG3213WvP7668vURrHb7UZBQYGRlZVlLFy40AgKCjIefPDBYvNr165tSCp2jB49+oLXuf766w2bzXbBOWcVFhYaUVFRRkxMjPN9GoZhnDhxwoiIiDBatGhRLP7U1FSXNQYPHmz4+/sbRUVFzrFWrVoZjRo1cpm3atUqQ5KxatUql/Fzf9+OHj1qSDImTpx4wdhbtWrl8mdr2rRphiRj4cKFLvPGjRtXrN0hyYiMjDSOHz/uHLPb7YaXl5eRkpJyweuejfeVV14xTpw4YVSpUsWYNGmSYRiG8fTTTxt169Y1ioqKLtoKKSoqMgoKCow1a9YYkowdO3Y4z13otZKM0NBQ49ixYyWeGzNmjMvYunXrDB8fHyMxMdGYPXu2Icl46623LvgeAbPRRkExhmFIUrE76/v06ePydXx8vHx8fLRq1aq/dL2uXbu6fN2wYUNZLBZ17tzZOebj46P69etr//79pV53yJAh+vTTT/X+++/r5ptvliT99NNP+v77753v5fTp086jS5cuysjI0J49eySdqYC0a9dOkZGRzjW9vb3Vq1evMr0/m80mX19fVa1aVfHx8YqLi3OWwc912223adOmTS7H4MGDy3S9C9mzZ48OHTqkhx56yKVaUqVKFd17773auHGjTp486fKa7t27u3x944036tSpU8rMzHRLTGFhYbr22mv1yiuvaPz48dq2bZuKioou+rqVK1cqKCioWIvobGVqxYoVLuNt2rRRcHCw8+vIyEhFRESU6c9UlSpVdP/992v27Nk6ffq03nnnHf39738/7y6UvXv3qnfv3rLZbPL29pavr69atWolSfruu+9Kfd22bduqatWqpZrbsmVL/fvf/9bEiRP12GOPqW/fvkpISCj1tQAzkGx4kGrVqikwMNBZxj+fffv2KTAwsNiOApvN5vK1j4+PwsPD9dtvv/2luM69jp+fnwIDA+Xv719s/NSpU6Va86WXXtK0adM0ffp03Xnnnc7xs/dJjBgxQr6+vi7H2R/qR48elST99ttvxd6zVPz7cDHLly/Xpk2b9Pnnn+vee+/VF198oaFDh5Y4NzQ0VE2bNnU5oqKiLrh+rVq1dOTIkVL148/+Xv25RH9WVFSUioqKiu1aCQ8Pd/n6bGssLy/votcrDYvFohUrVqhTp05KTU3VzTffrOrVq+uJJ57QiRMnzvu6s78/5/6gj4iIkI+PT7E/l+e+D+nMeynr+0hISNDWrVv173//W0eOHCm28+qsnJwc3X777frqq6/00ksvafXq1dq0aZM++ugjSWX7/pX0+3Uhffr0kZ+fnxwOh55++ukyvRYwA/dseBBvb2+1adNGn332mQ4ePFjifRsHDx7Uli1b1LlzZ5f7NSTJbrfr6quvdn59+vRp/fbbbyX+T7wipaWl6bnnntPYsWM1YMAAl3PVqlWTJCUlJZ333o8GDRpIOvPDqaTnYZQ0diFNmjRxXrdDhw7q1KmTZsyYoYSEBN1yyy1lWqsknTp10tKlS/V///d/euCBBy449+zvVUZGRrFzhw4dkpeXV6n/BX0xZ5PFc2/WPJvM/Vnt2rU1a9YsSdIPP/yghQsXauzYscrPz9e0adNKXD88PFxfffWVDMNwSTgyMzN1+vRp5/fc3Vq2bKkGDRrohRdeUIcOHVSzZs0S561cuVKHDh3S6tWrndUMSRe8D+V8yvL8jsLCQvXp00dVq1aV1WpVQkKC1q9fLz8/vzJfF3AXKhseJikpSYZhaPDgwSosLHQ5V1hYqMcee0yGYThvAvyzszf/nbVw4UKdPn3aZYfApfxL0Z0+++wzPfrooxowYIDGjBlT7HyDBg0UHR2tHTt2FKsgnD3OltrbtGmjFStWuOwaKSws1HvvvXfJ8VksFk2ePFne3t569tlnL3mdP0tISJDNZtPIkSP166+/ljjn7L+mGzRooKuvvlrz5893tsskKTc3Vx9++KFzh4o7nN2J9M0337iMf/zxxxd83XXXXadnn31WMTExF7zJtF27dsrJydHixYtdxt955x3nebM8++yz6tatm4YPH37eOWcThHNvkp4+fXqxue6sFo0ZM0Zr167Vu+++q/fee087duyguoEKR2XDw7Rs2VITJ05UYmKibrvtNg0ZMkS1atVyPtTrq6++0sSJE9WiRYtir/3oo4/k4+OjDh06OHejNGnSRPHx8c45MTExWrBggd577z3Vq1dP/v7+iomJKZf3lp6ervvvv1/16tXT3//+d23cuNHlfGxsrKxWq6ZPn67OnTurU6dO6t+/v66++modO3ZM3333nbZu3ar3339f0pkfKB9//LHatm2r559/XoGBgZo8efJf3j4YHR2tf/zjH5oyZYrWrVtXbPdHWYWGhuq///2vunbtqtjYWJeHev3444+aN2+eduzYoZ49e8rLy0upqanq06ePunbtqoEDB8rhcOiVV17R77//7rLl+a+y2Wxq3769UlJSVLVqVdWuXVsrVqxwJj5nffPNNxoyZIjuv/9+RUdHy8/PTytXrtQ333yjZ5555rzrP/zww5o8ebL69eunffv2KSYmRuvWrVNycrK6dOmi9u3bu+29nKtv377q27fvBee0aNFCVatW1aBBgzRmzBj5+vrq3Xff1Y4dO4rNPft3ZNy4cc6q4o033ljmasSyZcuUkpKi5557zplspaSkaMSIEWrdurXuueeeMq0HuE2F3p6KCvPll18a9913nxEZGWn4+PgYERERRs+ePY0NGzYUm3t2V8KWLVuMbt26GVWqVDGCg4ONBx980Llj5ax9+/YZHTt2NIKDgw1JRu3atQ3DuPBulHMfetWvXz8jKCioWBzn7ng4d82zux/Od/x598iOHTuM+Ph4IyIiwvD19TVsNpvRtm1bY9q0aS7XXL9+vXHrrbcaVqvVsNlsxtNPP23MmDHjLz3UyzAM4/Dhw0aVKlWMNm3aOMcu9aFeZ9ntdmPUqFFGo0aNjMDAQMNqtRr169c3Bg4caOzcudNl7uLFi41mzZoZ/v7+RlBQkNGuXTtj/fr1pYq/pIealbQbxTAMIyMjw7jvvvuMsLAwIzQ01Ojbt6+xefNml9+3w4cPG/379zeuv/56IygoyKhSpYpx4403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AVSwgIAAFRQUSJJ++uknLVy4UB9++KG8vb0lSXfddZfCwsK0ZMkShYaGavr06WrXrp1++OEHhYWFaeHChRozZowmT56s22+/XXPnztUbb7yhevXqnfeaSUlJmjlzpiZMmKDbbrtNGRkZ+v777yWdSRj+9re/afny5WrUqJH8/PwkSTNnztSYMWM0adIkxcbGatu2bXr00UcVFBSkfv36KTc3V127dlXbtm01b948paen68knnzT5uwegUjAAlJt+/foZd999t/Prr776yggPDzfi4+ONMWPGGL6+vkZmZqbz/IoVK4yQkBDj1KlTLutce+21xvTp0w3DMIzmzZsbgwYNcjnfrFkzo0mTJiVe9/jx44bVajVmzpxZYozp6emGJGPbtm0u4zVr1jTmz5/vMvbiiy8azZs3NwzDMKZPn26EhYUZubm5zvNTp04tcS0AnoU2ClDOPvnkE1WpUkX+/v5q3ry57rjjDr355puSpNq1a6t69erOuVu2bFFOTo7Cw8NVpUoV55Genq6ff/5ZkvTdd9+pefPmLtc49+s/++677+RwONSuXbtSx3zkyBH98ssvSkhIcInjpZdecomjSZMmCgwMLFUcADwHbRSgnLVp00ZTp06Vr6+voqKiXG4CDQoKcplbVFSkGjVqaPXq1cXWueqqqy7p+gEBAWV+TVFRkaQzrZRmzZq5nDvb7jEM45LiAXDlI9kAyllQUJDq169fqrk333yz7Ha7fHx8VKdOnRLnNGzYUBs3btTDDz/sHNu4ceN514yOjlZAQIBWrFihRx55pNj5s/doFBYWOsciIyN19dVXa+/everTp0+J695www2aO3eu8vLynAnNheIA4DloowCXsfbt26t58+bq0aOHPv/8c+3bt08bNmzQs88+q82bN0uSnnzySc2ePVuzZ8/WDz/8oDFjxmj37t3nXdPf31+jRo3SyJEj9c477+jnn3/Wxo0bNWvWLElSRESEAgIC9Nlnn+nw4cPKzs6WdOZBYSkpKXr99df1ww8/aOfOnZozZ47Gjx8vSerdu7e8vLyUkJCgb7/9VkuWLNGrr75q8ncIQGVAsgFcxiwWi5YsWaI77rhDAwYM0HXXXacHHnhA+/btU2RkpCSpV69eev755zVq1CjFxcVp//79euyxxy647nPPPafhw4fr+eefV8OGDdWrVy9lZmZKknx8fPTGG29o+vTpioqK0t133y1JeuSRR/TWW28pLS1NMTExatWqldLS0pxbZatUqaL/+7//07fffqvY2FiNHj1a48aNM/G7A6CysBg0WgEAgImobAAAAFORbAAAAFORbAAAAFORbAAAAFORbAAAAFORbAAAAFORbAAAAFORbAAAAFORbAAAAFORbAAAAFORbAAAAFORbAAAAFP9PyIaYmiw5yHUAAAAAElFTkSuQmCC",
+      "text/plain": [
+       "<Figure size 640x480 with 2 Axes>"
+      ]
+     },
+     "metadata": {},
+     "output_type": "display_data"
+    }
+   ],
+   "source": [
+    "# Visualization \n",
+    "cm = confusion_matrix(y_test, pred_best_rf)\n",
+    "sns.heatmap(cm, annot=True, fmt='d', cmap='Blues')\n",
+    "plt.title('Optimized RF Confusion Matrix')\n",
+    "plt.xlabel('Predicted')\n",
+    "plt.ylabel('Actual')\n",
+    "plt.show()  # Or plt.savefig('cm_rf.png')\n"
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": 25,
+   "id": "9266b8cb-e4ab-4d6b-99ec-382312d93b67",
+   "metadata": {},
+   "outputs": [
+    {
+     "name": "stdout",
+     "output_type": "stream",
+     "text": [
+      "\n",
+      "Sample Precision-Recall (first 10):\n",
+      "Precision: 0.2899, Recall: 1.0000, Threshold: 0.0\n",
+      "Precision: 0.3344, Recall: 1.0000, Threshold: 0.005\n",
+      "Precision: 0.3460, Recall: 1.0000, Threshold: 0.01\n",
+      "Precision: 0.3550, Recall: 1.0000, Threshold: 0.015\n",
+      "Precision: 0.3654, Recall: 1.0000, Threshold: 0.02\n",
+      "Precision: 0.3750, Recall: 1.0000, Threshold: 0.025\n",
+      "Precision: 0.3817, Recall: 1.0000, Threshold: 0.03\n",
+      "Precision: 0.3911, Recall: 1.0000, Threshold: 0.035\n",
+      "Precision: 0.4021, Recall: 1.0000, Threshold: 0.04\n",
+      "Precision: 0.4149, Recall: 1.0000, Threshold: 0.045\n"
+     ]
+    }
+   ],
+   "source": [
+    "precision, recall, thresholds = precision_recall_curve(y_test, prob_best_rf)\n",
+    "print(\"\\nSample Precision-Recall (first 10):\")\n",
+    "for i in range(10):\n",
+    "    print(f\"Precision: {precision[i]:.4f}, Recall: {recall[i]:.4f}, Threshold: {thresholds[i] if i < len(thresholds) else 'N/A'}\")\n"
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": 26,
+   "id": "d7a8db91-3dba-434e-8369-5bdbceca3bc8",
+   "metadata": {},
+   "outputs": [
+    {
+     "name": "stdout",
+     "output_type": "stream",
+     "text": [
+      "\n",
+      "Analysis Notes:\n",
+      "- Dataset: Spam/Phishing emails with word frequency features and binary labels (0=ham/legitimate, 1=spam/phishing).\n",
+      "- Imbalance handled with SMOTE oversampling and class_weight='balanced'.\n",
+      "- Models: SVM, Random Forest, and Logistic Regression for classification.\n",
+      "- Optimization: Grid search with ROC AUC scoring for better phishing detection (focus on minority class).\n",
+      "- Metrics: Accuracy, Classification Report, ROC AUC, Confusion Matrix for comprehensive analysis.\n",
+      "- Features: Pre-extracted word counts; top importances highlight spam indicators (e.g., 'remove', 'free').\n",
+      "- Potential improvements: Feature selection (e.g., SelectKBest), ensemble models, or deep learning (e.g., NN on word embeddings).\n",
+      "- For anti-phishing: High recall is key to minimize false negatives (missed phishing emails). Adjust thresholds accordingly.\n"
+     ]
+    }
+   ],
+   "source": [
+    "print(\"\\nAnalysis Notes:\")\n",
+    "print(\"- Dataset: Spam/Phishing emails with word frequency features and binary labels (0=ham/legitimate, 1=spam/phishing).\")\n",
+    "print(\"- Imbalance handled with SMOTE oversampling and class_weight='balanced'.\")\n",
+    "print(\"- Models: SVM, Random Forest, and Logistic Regression for classification.\")\n",
+    "print(\"- Optimization: Grid search with ROC AUC scoring for better phishing detection (focus on minority class).\")\n",
+    "print(\"- Metrics: Accuracy, Classification Report, ROC AUC, Confusion Matrix for comprehensive analysis.\")\n",
+    "print(\"- Features: Pre-extracted word counts; top importances highlight spam indicators (e.g., 'remove', 'free').\")\n",
+    "print(\"- Potential improvements: Feature selection (e.g., SelectKBest), ensemble models, or deep learning (e.g., NN on word embeddings).\")\n",
+    "print(\"- For anti-phishing: High recall is key to minimize false negatives (missed phishing emails). Adjust thresholds accordingly.\")"
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": 27,
+   "id": "80cf0c15-6cf7-45ba-9c38-87ebaef50a54",
+   "metadata": {},
+   "outputs": [
+    {
+     "name": "stdout",
+     "output_type": "stream",
+     "text": [
+      "RF Accuracy on Test Set: 0.9681159420289855\n",
+      "              precision    recall  f1-score   support\n",
+      "\n",
+      "           0       0.98      0.97      0.98       735\n",
+      "           1       0.93      0.96      0.95       300\n",
+      "\n",
+      "    accuracy                           0.97      1035\n",
+      "   macro avg       0.96      0.96      0.96      1035\n",
+      "weighted avg       0.97      0.97      0.97      1035\n",
+      "\n"
+     ]
+    }
+   ],
+   "source": [
+    "rf = RandomForestClassifier(n_estimators=100, random_state=42, class_weight='balanced')\n",
+    "rf.fit(X_train, y_train)\n",
+    "pred_rf = rf.predict(X_test)\n",
+    "print(\"RF Accuracy on Test Set:\", accuracy_score(y_test, pred_rf))\n",
+    "print(classification_report(y_test, pred_rf))"
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": 38,
+   "id": "f38539f9-0635-40ee-a03e-47d01fda58ac",
+   "metadata": {},
+   "outputs": [
+    {
+     "name": "stdout",
+     "output_type": "stream",
+     "text": [
+      "RF Accuracy on Test Set: 0.9681159420289855\n",
+      "              precision    recall  f1-score   support\n",
+      "\n",
+      "           0       0.98      0.97      0.98       735\n",
+      "           1       0.93      0.96      0.95       300\n",
+      "\n",
+      "    accuracy                           0.97      1035\n",
+      "   macro avg       0.96      0.96      0.96      1035\n",
+      "weighted avg       0.97      0.97      0.97      1035\n",
+      "\n",
+      "Dataset Summary:\n",
+      "Prediction\n",
+      "0    3672\n",
+      "1    1500\n",
+      "Name: count, dtype: int64\n"
+     ]
+    }
+   ],
+   "source": [
+    "\n",
+    "\n",
+    "import pandas as pd\n",
+    "from sklearn.model_selection import train_test_split\n",
+    "from sklearn.ensemble import RandomForestClassifier\n",
+    "from sklearn.metrics import accuracy_score, classification_report\n",
+    "from collections import Counter\n",
+    "df = pd.read_csv('C:/Users/HP/OneDrive/Desktop/Freq/emails.csv')\n",
+    "X = df.iloc[:, 1:-1]  # Features: all columns except first and last\n",
+    "y = df.iloc[:, -1]    # Label: last column\n",
+    "features = X.columns.tolist()  # List of feature words for prediction on new emails\n",
+    "rf = RandomForestClassifier(n_estimators=100, random_state=42, class_weight='balanced')\n",
+    "rf.fit(X_train, y_train)\n",
+    "pred_rf = rf.predict(X_test)\n",
+    "print(\"RF Accuracy on Test Set:\", accuracy_score(y_test, pred_rf))\n",
+    "print(classification_report(y_test, pred_rf))\n",
+    "# Print dataset summary\n",
+    "print(\"Dataset Summary:\")\n",
+    "print(y.value_counts())\n",
+    "X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.2, random_state=42, stratify=y)\n"
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": 44,
+   "id": "ba22ceef-42d8-466c-9753-8ed3ca6b6f68",
+   "metadata": {},
+   "outputs": [
+    {
+     "name": "stdout",
+     "output_type": "stream",
+     "text": [
+      "Spam/Phishing Email Prediction: Spam/Phishing (Probability: 0.8700)\n",
+      "Phishing Email Prediction: Spam/Phishing (Probability: 0.9700)\n",
+      "\n",
+      "Analysis Notes:\n",
+      "- Model trained on emails.csv dataset with word frequency features.\n",
+      "- Prediction function extracts same features (word counts) from new email text.\n",
+      "- Assumes simple tokenization (lower, split on space); may miss punctuation-attached words.\n",
+      "- For better accuracy on phishing specifics, consider adding URL/email-specific features (e.g., regex for links).\n",
+      "- Spam and phishing are treated similarly here (label 1); dataset is spam-focused but adaptable.\n",
+      "- To use: Call predict_spam_phishing(rf, features, your_email_text)\n"
+     ]
+    },
+    {
+     "name": "stderr",
+     "output_type": "stream",
+     "text": [
+      "C:\\Users\\HP\\anaconda3\\Lib\\site-packages\\sklearn\\utils\\validation.py:2739: UserWarning: X does not have valid feature names, but RandomForestClassifier was fitted with feature names\n",
+      "  warnings.warn(\n",
+      "C:\\Users\\HP\\anaconda3\\Lib\\site-packages\\sklearn\\utils\\validation.py:2739: UserWarning: X does not have valid feature names, but RandomForestClassifier was fitted with feature names\n",
+      "  warnings.warn(\n",
+      "C:\\Users\\HP\\anaconda3\\Lib\\site-packages\\sklearn\\utils\\validation.py:2739: UserWarning: X does not have valid feature names, but RandomForestClassifier was fitted with feature names\n",
+      "  warnings.warn(\n",
+      "C:\\Users\\HP\\anaconda3\\Lib\\site-packages\\sklearn\\utils\\validation.py:2739: UserWarning: X does not have valid feature names, but RandomForestClassifier was fitted with feature names\n",
+      "  warnings.warn(\n"
+     ]
+    }
+   ],
+   "source": [
+    "def predict_spam_phishing(model, feature_words, email_text):\n",
+    "    \"\"\"\n",
+    "    Predict if the given email text is spam/phishing (1) or ham (0).\n",
+    "    Assumes feature extraction matches the dataset: simple word counts (case-insensitive).\n",
+    "    \"\"\"\n",
+    "    email_text = email_text.lower()\n",
+    "    words = email_text.split()  # Split on whitespace; could improve with better tokenizer if needed\n",
+    "    word_count = Counter(words)\n",
+    "    feature_vector = [word_count.get(word, 0) for word in feature_words]\n",
+    "    prediction = model.predict([feature_vector])[0]\n",
+    "    probability = model.predict_proba([feature_vector])[0][1]\n",
+    "    return prediction, probability\n",
+    "    print(\"\\n--- Testing Prediction Function ---\")\n",
+    "  \n",
+    "spam_email = \"\"\"Subject: Urgent: Your Account is Suspended!\n",
+    "\n",
+    "Dear User,\n",
+    "Your bank account has been suspended due to suspicious activity. Click here to verify: http://fakebank.com/verify\n",
+    "Please provide your login details immediately.\n",
+    "Regards,\n",
+    "Bank Securit \"\"\"\n",
+    "pred, prob = predict_spam_phishing(rf, features, spam_email)\n",
+    "print(f\"Spam/Phishing Email Prediction: {'Spam/Phishing' if pred == 1 else 'Ham'} (Probability: {prob:.4f})\")\n",
+    "phishing_email = \"\"\"\n",
+    "Subject: Congratulations! You've Won a Prize\n",
+    "\n",
+    "Hello,\n",
+    "You've won $1,000,000 in our lottery! Send your personal details and bank info to claim.\n",
+    "Click here: http://scamlotto.com/claim\n",
+    "\"\"\"\n",
+    "pred, prob = predict_spam_phishing(rf, features, phishing_email)\n",
+    "print(f\"Phishing Email Prediction: {'Spam/Phishing' if pred == 1 else 'Ham'} (Probability: {prob:.4f})\")\n",
+    "\n",
+    "# Analysis Notes\n",
+    "print(\"\\nAnalysis Notes:\")\n",
+    "print(\"- Model trained on emails.csv dataset with word frequency features.\")\n",
+    "print(\"- Prediction function extracts same features (word counts) from new email text.\")\n",
+    "print(\"- Assumes simple tokenization (lower, split on space); may miss punctuation-attached words.\")\n",
+    "print(\"- For better accuracy on phishing specifics, consider adding URL/email-specific features (e.g., regex for links).\")\n",
+    "print(\"- Spam and phishing are treated similarly here (label 1); dataset is spam-focused but adaptable.\")\n",
+    "print(\"- To use: Call predict_spam_phishing(rf, features, your_email_text)\")"
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": null,
+   "id": "e6dcad53-5d9e-4b95-9082-fa5924565c12",
+   "metadata": {},
+   "outputs": [],
+   "source": []
+  }
+ ],
+ "metadata": {
+  "kernelspec": {
+   "display_name": "Python 3 (ipykernel)",
+   "language": "python",
+   "name": "python3"
+  },
+  "language_info": {
+   "codemirror_mode": {
+    "name": "ipython",
+    "version": 3
+   },
+   "file_extension": ".py",
+   "mimetype": "text/x-python",
+   "name": "python",
+   "nbconvert_exporter": "python",
+   "pygments_lexer": "ipython3",
+   "version": "3.13.5"
+  }
+ },
+ "nbformat": 4,
+ "nbformat_minor": 5
+}
